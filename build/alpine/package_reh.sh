@@ -22,15 +22,17 @@ export VSCODE_SKIP_NODE_VERSION_CHECK=1
 # Alpine's Node binary rejects that flag in NODE_OPTIONS (it is allowed on the CLI).
 # It is passed explicitly to individual node invocations that run .ts files below.
 
-# For Alpine ARM64, configure Node.js download to use unofficial builds
-# The official nodejs.org doesn't have Alpine ARM64 builds, and Docker fallback fails on AMD64 hosts
+# Configure Node.js download to use unofficial-builds.nodejs.org for all Alpine archs.
+# - arm64: official nodejs.org has no Alpine ARM64 musl build
+# - x64: the docker-extract fallback hits `spawnSync /bin/sh ENOBUFS` on some CI runners
+# unofficial-builds publishes node-v${ver}-linux-${arch}-musl.tar.gz for both.
 if [[ "${VSCODE_ARCH}" == "arm64" ]]; then
   export VSCODE_SKIP_SETUPENV=1
-  export VSCODE_NODEJS_SITE='https://unofficial-builds.nodejs.org'
-  export VSCODE_NODEJS_URLROOT='/download/release'
-  export VSCODE_NODEJS_URLSUFFIX=''
-  echo "Configured Alpine ARM64 to use unofficial Node.js builds"
 fi
+export VSCODE_NODEJS_SITE='https://unofficial-builds.nodejs.org'
+export VSCODE_NODEJS_URLROOT='/download/release'
+export VSCODE_NODEJS_URLSUFFIX=''
+echo "Configured Alpine ${VSCODE_ARCH} to use unofficial Node.js builds"
 
 VSCODE_HOST_MOUNT="$( pwd )"
 VSCODE_REMOTE_DEPENDENCIES_CONTAINER_NAME="vscodium/vscodium-linux-build-agent:alpine-${VSCODE_ARCH}"

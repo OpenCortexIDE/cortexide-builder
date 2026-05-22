@@ -289,11 +289,13 @@ node --experimental-strip-types build/azure-pipelines/distro/mixin-npm.ts 2>/dev
 # CortexIDE: Build React components before packaging
 echo "Building React components for Linux ${VSCODE_ARCH}..."
 
-# Verify React build dependencies are installed
-if [[ ! -d "node_modules/scope-tailwind" ]] || [[ ! -d "node_modules/tsup" ]]; then
-  echo "ERROR: React build dependencies missing!"
-  echo "  scope-tailwind: $([ -d "node_modules/scope-tailwind" ] && echo "✓" || echo "✗ MISSING")"
-  echo "  tsup: $([ -d "node_modules/tsup" ] && echo "✓" || echo "✗ MISSING")"
+# Verify React build dependencies are installed.
+# tsup is a real devDependency in cortexide's package.json. scope-tailwind is
+# fetched on demand via `npx scope-tailwind ...` inside react/build.js, so it
+# may or may not be in node_modules — don't gate on it.
+if [[ ! -d "node_modules/tsup" ]]; then
+  echo "ERROR: React build dependency tsup missing!"
+  echo "  tsup: ✗ MISSING"
   echo "This should not happen - npm ci should have installed devDependencies."
   exit 1
 fi

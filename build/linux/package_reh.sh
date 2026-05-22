@@ -67,6 +67,11 @@ elif [[ "${VSCODE_ARCH}" == "ppc64le" ]]; then
   # setup-env.sh does not support ppc64le sysroot (install-sysroot.ts has no ppc64le case)
   # Skip it entirely — the docker container provides the toolchain
   export VSCODE_SKIP_SETUPENV=1
+  # nodejs.org doesn't publish linux-ppc64 (only linux-ppc64le). The gulp task is
+  # named with `ppc64` so it would fetch a 404. Redirect to unofficial-builds.
+  export VSCODE_NODEJS_SITE='https://unofficial-builds.nodejs.org'
+  export VSCODE_NODEJS_URLROOT='/download/release'
+  export VSCODE_NODEJS_URLSUFFIX=''
 elif [[ "${VSCODE_ARCH}" == "riscv64" ]]; then
   NODE_VERSION="20.16.0"
   VSCODE_REMOTE_DEPENDENCIES_CONTAINER_NAME="vscodium/vscodium-linux-build-agent:focal-devtoolset-riscv64"
@@ -639,7 +644,7 @@ fi
 
 # Ensure environment variables are exported for gulp tasks
 # This is critical for alternative architectures that need unofficial Node.js builds
-if [[ "${VSCODE_ARCH}" == "loong64" ]] || [[ "${VSCODE_ARCH}" == "riscv64" ]]; then
+if [[ "${VSCODE_ARCH}" == "loong64" ]] || [[ "${VSCODE_ARCH}" == "riscv64" ]] || [[ "${VSCODE_ARCH}" == "ppc64le" ]]; then
   export VSCODE_NODEJS_SITE="${VSCODE_NODEJS_SITE:-https://unofficial-builds.nodejs.org}"
   export VSCODE_NODEJS_URLROOT="${VSCODE_NODEJS_URLROOT:-/download/release}"
   export VSCODE_NODEJS_URLSUFFIX="${VSCODE_NODEJS_URLSUFFIX:-}"

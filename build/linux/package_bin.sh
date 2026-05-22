@@ -244,25 +244,30 @@ for i in {1..5}; do # try 5 times
   echo "Npm install failed $i, trying again..."
 done
 
-# Fix dependencies-generator.js to disable strict dependency checking
-# This prevents builds from failing when dependencies change slightly
-if [[ -f "build/linux/dependencies-generator.js" ]]; then
-  echo "Fixing dependencies-generator.js to disable strict dependency checking..."
-  node -e "
+# Fix dependencies-generator to disable strict dependency checking.
+# This prevents builds from failing when dependencies change slightly.
+# Cortexide source now ships `.ts` (with optional .js.map remnant); handle both.
+DEPS_GEN_FILE=""
+for candidate in build/linux/dependencies-generator.ts build/linux/dependencies-generator.js; do
+  if [[ -f "${candidate}" ]]; then
+    DEPS_GEN_FILE="${candidate}"
+    break
+  fi
+done
+if [[ -n "${DEPS_GEN_FILE}" ]]; then
+  echo "Fixing ${DEPS_GEN_FILE} to disable strict dependency checking..."
+  DEPS_GEN_FILE="${DEPS_GEN_FILE}" node -e "
     const fs = require('fs');
-    const path = './build/linux/dependencies-generator.js';
+    const path = process.env.DEPS_GEN_FILE;
     let content = fs.readFileSync(path, 'utf8');
     let modified = false;
 
-    // Replace any variation of FAIL_BUILD_FOR_NEW_DEPENDENCIES = true
-    if (content.includes('FAIL_BUILD_FOR_NEW_DEPENDENCIES = true')) {
+    // Match either 'const FAIL_BUILD_FOR_NEW_DEPENDENCIES = true' (JS)
+    // or 'const FAIL_BUILD_FOR_NEW_DEPENDENCIES: boolean = true' (TS).
+    if (/FAIL_BUILD_FOR_NEW_DEPENDENCIES\s*(:\s*boolean\s*)?=\s*true/.test(content)) {
       content = content.replace(
-        /const FAIL_BUILD_FOR_NEW_DEPENDENCIES = true;/g,
-        'const FAIL_BUILD_FOR_NEW_DEPENDENCIES = false;'
-      );
-      content = content.replace(
-        /FAIL_BUILD_FOR_NEW_DEPENDENCIES = true/g,
-        'FAIL_BUILD_FOR_NEW_DEPENDENCIES = false'
+        /FAIL_BUILD_FOR_NEW_DEPENDENCIES(\s*:\s*boolean\s*)?=\s*true/g,
+        (_m, ty) => 'FAIL_BUILD_FOR_NEW_DEPENDENCIES' + (ty || '') + '= false'
       );
       modified = true;
     }
@@ -271,9 +276,9 @@ if [[ -f "build/linux/dependencies-generator.js" ]]; then
       fs.writeFileSync(path, content, 'utf8');
       console.log('✓ Set FAIL_BUILD_FOR_NEW_DEPENDENCIES to false');
     } else {
-      console.log('✓ FAIL_BUILD_FOR_NEW_DEPENDENCIES already set to false or not found');
+      console.log('✓ FAIL_BUILD_FOR_NEW_DEPENDENCIES already false or not found');
     }
-  " || echo "Warning: Failed to fix dependencies-generator.js, continuing..."
+  " || echo "Warning: Failed to fix dependencies-generator, continuing..."
 fi
 
 # Apply fixes for alternative architectures after npm install
@@ -410,27 +415,31 @@ echo "  VSCODE_ELECTRON_TAG=${VSCODE_ELECTRON_TAG}"
 		fi
 	fi
 
-# Ensure dependencies-generator.js has FAIL_BUILD_FOR_NEW_DEPENDENCIES set to false
-# This needs to be done right before the gulp command since the file might be regenerated
-if [[ -f "build/linux/dependencies-generator.js" ]]; then
-  echo "Ensuring dependencies-generator.js has strict checking disabled..."
-  node -e "
+# Ensure dependencies-generator has FAIL_BUILD_FOR_NEW_DEPENDENCIES set to false.
+# This needs to be done right before the gulp command since the file might be regenerated.
+# Handles both .ts (current cortexide) and .js (older builds) variants.
+DEPS_GEN_FILE=""
+for candidate in build/linux/dependencies-generator.ts build/linux/dependencies-generator.js; do
+  if [[ -f "${candidate}" ]]; then
+    DEPS_GEN_FILE="${candidate}"
+    break
+  fi
+done
+if [[ -n "${DEPS_GEN_FILE}" ]]; then
+  echo "Ensuring ${DEPS_GEN_FILE} has strict checking disabled..."
+  DEPS_GEN_FILE="${DEPS_GEN_FILE}" node -e "
     const fs = require('fs');
-    const path = './build/linux/dependencies-generator.js';
+    const path = process.env.DEPS_GEN_FILE;
     let content = fs.readFileSync(path, 'utf8');
-    if (content.includes('FAIL_BUILD_FOR_NEW_DEPENDENCIES = true')) {
+    if (/FAIL_BUILD_FOR_NEW_DEPENDENCIES\s*(:\s*boolean\s*)?=\s*true/.test(content)) {
       content = content.replace(
-        /const FAIL_BUILD_FOR_NEW_DEPENDENCIES = true;/g,
-        'const FAIL_BUILD_FOR_NEW_DEPENDENCIES = false;'
-      );
-      content = content.replace(
-        /FAIL_BUILD_FOR_NEW_DEPENDENCIES = true/g,
-        'FAIL_BUILD_FOR_NEW_DEPENDENCIES = false'
+        /FAIL_BUILD_FOR_NEW_DEPENDENCIES(\s*:\s*boolean\s*)?=\s*true/g,
+        (_m, ty) => 'FAIL_BUILD_FOR_NEW_DEPENDENCIES' + (ty || '') + '= false'
       );
       fs.writeFileSync(path, content, 'utf8');
       console.log('✓ Set FAIL_BUILD_FOR_NEW_DEPENDENCIES to false (before gulp)');
     }
-  " || echo "Warning: Failed to fix dependencies-generator.js before gulp, continuing..."
+  " || echo "Warning: Failed to fix dependencies-generator before gulp, continuing..."
 fi
 
 npm run gulp "vscode-linux-${VSCODE_ARCH}-min-ci"

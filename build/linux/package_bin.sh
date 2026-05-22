@@ -346,11 +346,14 @@ echo "Environment variables for Electron:"
 echo "  VSCODE_ELECTRON_REPOSITORY=${VSCODE_ELECTRON_REPOSITORY}"
 echo "  VSCODE_ELECTRON_TAG=${VSCODE_ELECTRON_TAG}"
 
-	# Apply electron-custom-repo patch if it exists
-	# This patch allows gulp to use VSCODE_ELECTRON_REPOSITORY and VSCODE_ELECTRON_TAG env vars
-	# Only needed for alternative architectures (ppc64le, riscv64, loong64) that use custom Electron builds
-	# The patch is idempotent (checks typeof electronOverride === 'undefined'), so it's safe to apply
-	if [[ -f "../patches/linux/electron-custom-repo-idempotent.patch" ]] && \
+	# Apply electron-custom-repo patch if it exists.
+	# This patch allows gulp to use VSCODE_ELECTRON_REPOSITORY/VSCODE_ELECTRON_TAG env vars.
+	# Only needed for community archs that use custom Electron builds.
+	# Skip the patch entirely when cortexide's gulpfile.vscode.ts already has electronOverride
+	# (which it does as of the upstream fix) — patching the .js variant doesn't apply.
+	if [[ -f "build/gulpfile.vscode.ts" ]] && grep -q "electronOverride" build/gulpfile.vscode.ts 2>/dev/null; then
+		echo "✓ gulpfile.vscode.ts already supports electronOverride env vars natively"
+	elif [[ -f "../patches/linux/electron-custom-repo-idempotent.patch" ]] && \
 	   { [[ "${VSCODE_ARCH}" == "ppc64le" ]] || [[ "${VSCODE_ARCH}" == "riscv64" ]] || [[ "${VSCODE_ARCH}" == "loong64" ]]; }; then
 		# Verify the patch is correctly applied - check for electronOverride code
 		# The main repo already has electronOverride code in a different structure

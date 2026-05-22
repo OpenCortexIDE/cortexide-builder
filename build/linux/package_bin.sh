@@ -34,7 +34,14 @@ fi
 export VSCODE_PLATFORM='linux'
 export VSCODE_SKIP_NODE_VERSION_CHECK=1
 export VSCODE_SYSROOT_PREFIX='-glibc-2.28'
-export NODE_OPTIONS="--max-old-space-size=12288 --experimental-strip-types"
+# Community Node.js builds for loong64/riscv64/ppc64le reject `--experimental-strip-types`
+# in NODE_OPTIONS (only allowed on CLI for those forks). Pass it on individual `node`
+# invocations that run .ts files instead.
+if [[ "${VSCODE_ARCH}" == "loong64" ]] || [[ "${VSCODE_ARCH}" == "riscv64" ]] || [[ "${VSCODE_ARCH}" == "ppc64le" ]]; then
+  export NODE_OPTIONS="--max-old-space-size=12288"
+else
+  export NODE_OPTIONS="--max-old-space-size=12288 --experimental-strip-types"
+fi
 
 # Skip sysroot download - CortexIDE doesn't need cross-compilation toolchains
 # Standard builds work without sysroot, and it's causing checksum errors

@@ -16,10 +16,13 @@ GH_HOST="${GH_HOST:-github.com}"
 
 APP_NAME_LC="$( echo "${APP_NAME}" | awk '{print tolower($0)}' )"
 
-# Always build and deploy for initial setup
+# Always build for initial setup. Deploy only when not explicitly disabled
+# upstream (check_cron_or_pr.sh sets SHOULD_DEPLOY=no for generate_assets=true
+# workflow_dispatch — preserve that so we don't attempt to upload to
+# cortexide-binaries with a token that may not have cross-repo write access).
 echo "Always building from main branch"
 export SHOULD_BUILD="yes"
-export SHOULD_DEPLOY="yes"
+export SHOULD_DEPLOY="${SHOULD_DEPLOY:-yes}"
 
 # Set all build flags to "yes" by default
 export SHOULD_BUILD_APPIMAGE="yes"

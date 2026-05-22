@@ -10,6 +10,26 @@ fi
 # include common functions
 . ./utils.sh
 
+# The focal community-arch build containers ship an older Node (< 22.6) that
+# rejects `--experimental-strip-types` — but the cortexide gulpfile is .ts and
+# the `npm run gulp` script depends on type stripping. Install Node 22 (host
+# arch = x64) into /tmp and prepend to PATH for these archs.
+if [[ "${VSCODE_ARCH}" == "loong64" ]] || [[ "${VSCODE_ARCH}" == "riscv64" ]] || [[ "${VSCODE_ARCH}" == "ppc64le" ]] || [[ "${VSCODE_ARCH}" == "armhf" ]] || [[ "${VSCODE_ARCH}" == "arm64" ]]; then
+  NODE22_VER="22.15.1"
+  NODE22_DIR="/tmp/node-v${NODE22_VER}-linux-x64"
+  if [[ ! -x "${NODE22_DIR}/bin/node" ]]; then
+    echo "Installing Node ${NODE22_VER} (linux-x64 host binary) for build-host tooling..."
+    curl -fsSL "https://nodejs.org/dist/v${NODE22_VER}/node-v${NODE22_VER}-linux-x64.tar.xz" -o /tmp/node22.tar.xz \
+      && tar -xJf /tmp/node22.tar.xz -C /tmp \
+      && rm -f /tmp/node22.tar.xz \
+      && echo "Installed Node ${NODE22_VER} at ${NODE22_DIR}"
+  fi
+  if [[ -x "${NODE22_DIR}/bin/node" ]]; then
+    export PATH="${NODE22_DIR}/bin:${PATH}"
+    echo "Using Node $(node --version) from ${NODE22_DIR}"
+  fi
+fi
+
 tar -xzf ./vscode.tar.gz
 
 chown -R root:root vscode

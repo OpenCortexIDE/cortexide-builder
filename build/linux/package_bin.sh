@@ -196,6 +196,19 @@ else
   echo "Warning: GCC 11/10 not available; native module compilation may fail"
 fi
 
+# Cross-compile toolchain for armhf — without explicit AR/RANLIB the host x64
+# `ar` writes archives that the armhf `ld` can't read (`archive has no index;
+# run ranlib to add one`). deps.sh installs crossbuild-essential-armhf which
+# provides the gnueabihf-prefixed binutils.
+if [[ "${VSCODE_ARCH}" == "armhf" ]] && command -v arm-linux-gnueabihf-gcc &>/dev/null; then
+  export CC=arm-linux-gnueabihf-gcc
+  export CXX=arm-linux-gnueabihf-g++
+  export AR=arm-linux-gnueabihf-ar
+  export RANLIB=arm-linux-gnueabihf-ranlib
+  export LD=arm-linux-gnueabihf-ld
+  echo "Using arm-linux-gnueabihf toolchain for armhf cross-compile"
+fi
+
 # For alternative architectures, skip postinstall scripts to avoid unsupported platform errors
 NPM_CI_OPTS=""
 if [[ "${VSCODE_ARCH}" == "riscv64" ]] || [[ "${VSCODE_ARCH}" == "ppc64le" ]] || [[ "${VSCODE_ARCH}" == "loong64" ]]; then

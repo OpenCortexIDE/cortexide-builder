@@ -630,6 +630,13 @@ fi
 
 export VSCODE_NODE_GLIBC="-glibc-${GLIBC_VERSION}"
 
+# The gulp task suffix may differ from VSCODE_ARCH. For ppc64le the gulp task
+# is registered as `vscode-reh-linux-ppc64-min-ci` (no `le` suffix).
+GULP_ARCH="${VSCODE_ARCH}"
+if [[ "${VSCODE_ARCH}" == "ppc64le" ]]; then
+  GULP_ARCH="ppc64"
+fi
+
 # Ensure environment variables are exported for gulp tasks
 # This is critical for alternative architectures that need unofficial Node.js builds
 if [[ "${VSCODE_ARCH}" == "loong64" ]] || [[ "${VSCODE_ARCH}" == "riscv64" ]]; then
@@ -687,17 +694,18 @@ if [[ "${SHOULD_BUILD_REH}" != "no" ]]; then
       VSCODE_NODEJS_SITE="${VSCODE_NODEJS_SITE}" \
       VSCODE_NODEJS_URLROOT="${VSCODE_NODEJS_URLROOT}" \
       VSCODE_NODEJS_URLSUFFIX="${VSCODE_NODEJS_URLSUFFIX}" \
-      npm run gulp "vscode-reh-${VSCODE_PLATFORM}-${VSCODE_ARCH}-min-ci"
+      npm run gulp "vscode-reh-${VSCODE_PLATFORM}-${GULP_ARCH}-min-ci"
     else
-      npm run gulp "vscode-reh-${VSCODE_PLATFORM}-${VSCODE_ARCH}-min-ci"
+      npm run gulp "vscode-reh-${VSCODE_PLATFORM}-${GULP_ARCH}-min-ci"
     fi
   fi
 
   # Only verify glibc and archive if REH was actually built (directory exists)
-  if [[ -d "../vscode-reh-${VSCODE_PLATFORM}-${VSCODE_ARCH}" ]]; then
-    EXPECTED_GLIBC_VERSION="${EXPECTED_GLIBC_VERSION}" EXPECTED_GLIBCXX_VERSION="${GLIBCXX_VERSION}" SEARCH_PATH="../vscode-reh-${VSCODE_PLATFORM}-${VSCODE_ARCH}" ./build/azure-pipelines/linux/verify-glibc-requirements.sh
+  # Gulp task output directory uses GULP_ARCH (e.g. ppc64) not VSCODE_ARCH (ppc64le)
+  if [[ -d "../vscode-reh-${VSCODE_PLATFORM}-${GULP_ARCH}" ]]; then
+    EXPECTED_GLIBC_VERSION="${EXPECTED_GLIBC_VERSION}" EXPECTED_GLIBCXX_VERSION="${GLIBCXX_VERSION}" SEARCH_PATH="../vscode-reh-${VSCODE_PLATFORM}-${GULP_ARCH}" ./build/azure-pipelines/linux/verify-glibc-requirements.sh
 
-    pushd "../vscode-reh-${VSCODE_PLATFORM}-${VSCODE_ARCH}"
+    pushd "../vscode-reh-${VSCODE_PLATFORM}-${GULP_ARCH}"
 
     if [[ -f "../ripgrep_${VSCODE_PLATFORM}_${VSCODE_ARCH}.sh" ]]; then
       bash "../ripgrep_${VSCODE_PLATFORM}_${VSCODE_ARCH}.sh" "node_modules"
@@ -725,14 +733,14 @@ if [[ "${SHOULD_BUILD_REH_WEB}" != "no" ]]; then
     echo "Compiling extensions for REH-web..."
     npm run gulp compile-extensions-build || echo "Warning: Extension compilation failed, continuing..."
     npm run gulp minify-vscode-reh-web
-    npm run gulp "vscode-reh-web-${VSCODE_PLATFORM}-${VSCODE_ARCH}-min-ci"
+    npm run gulp "vscode-reh-web-${VSCODE_PLATFORM}-${GULP_ARCH}-min-ci"
   fi
 
   # Only verify glibc and archive if REH-web was actually built (directory exists)
-  if [[ -d "../vscode-reh-web-${VSCODE_PLATFORM}-${VSCODE_ARCH}" ]]; then
-    EXPECTED_GLIBC_VERSION="${EXPECTED_GLIBC_VERSION}" EXPECTED_GLIBCXX_VERSION="${GLIBCXX_VERSION}" SEARCH_PATH="../vscode-reh-web-${VSCODE_PLATFORM}-${VSCODE_ARCH}" ./build/azure-pipelines/linux/verify-glibc-requirements.sh
+  if [[ -d "../vscode-reh-web-${VSCODE_PLATFORM}-${GULP_ARCH}" ]]; then
+    EXPECTED_GLIBC_VERSION="${EXPECTED_GLIBC_VERSION}" EXPECTED_GLIBCXX_VERSION="${GLIBCXX_VERSION}" SEARCH_PATH="../vscode-reh-web-${VSCODE_PLATFORM}-${GULP_ARCH}" ./build/azure-pipelines/linux/verify-glibc-requirements.sh
 
-    pushd "../vscode-reh-web-${VSCODE_PLATFORM}-${VSCODE_ARCH}"
+    pushd "../vscode-reh-web-${VSCODE_PLATFORM}-${GULP_ARCH}"
 
     if [[ -f "../ripgrep_${VSCODE_PLATFORM}_${VSCODE_ARCH}.sh" ]]; then
       bash "../ripgrep_${VSCODE_PLATFORM}_${VSCODE_ARCH}.sh" "node_modules"

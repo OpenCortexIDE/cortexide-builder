@@ -202,6 +202,39 @@ fi
 # this explicit and ensures installHeaders() is called on every packaging run.
 export VSCODE_FORCE_INSTALL=1
 
+# Pre-download Electron headers and apply the v8-source-location patch directly.
+# The focal containers ship with npm >= 11.2 which preinstall.ts rejects (bailing
+# silently before installHeaders()), and GCC 10 cannot compile <source_location>.
+# Doing this here makes header patching independent of whether preinstall.ts runs.
+ELECTRON_TARGET=$( grep -E '^target=' .npmrc 2>/dev/null | sed -E 's/.*"([^"]+)".*/\1/' )
+ELECTRON_DISTURL=$( grep -E '^disturl=' .npmrc 2>/dev/null | sed -E 's/.*"([^"]+)".*/\1/' )
+V8_PATCH="$( pwd )/build/npm/gyp/custom-headers/v8-source-location.patch"
+if [[ -n "${ELECTRON_TARGET}" ]] && [[ -n "${ELECTRON_DISTURL}" ]] && [[ -f "${V8_PATCH}" ]]; then
+  echo "Pre-downloading Electron ${ELECTRON_TARGET} headers from ${ELECTRON_DISTURL}..."
+  # Use npm exec to run node-gyp (avoids needing it installed globally).
+  npx --yes node-gyp@^11.2.0 install --dist-url "${ELECTRON_DISTURL}" "${ELECTRON_TARGET}" || \
+    echo "Warning: node-gyp install failed; npm ci may still succeed by downloading on-demand"
+  HEADERS_DIR="${HOME}/.cache/node-gyp/${ELECTRON_TARGET}/include/node"
+  if [[ -f "${HEADERS_DIR}/v8-source-location.h" ]]; then
+    echo "Applying v8-source-location.patch to ${HEADERS_DIR}..."
+    set +e
+    patch --forward -p0 -d "${HEADERS_DIR}" -i "${V8_PATCH}"
+    PATCH_EXIT=$?
+    set -e
+    if [[ ${PATCH_EXIT} -eq 0 ]]; then
+      echo "v8-source-location.patch applied successfully"
+    elif [[ ${PATCH_EXIT} -eq 1 ]]; then
+      echo "v8-source-location.patch already applied (skipping)"
+    else
+      echo "Warning: patch exited with code ${PATCH_EXIT}; build may fail"
+    fi
+  else
+    echo "Warning: ${HEADERS_DIR}/v8-source-location.h not found; patch skipped"
+  fi
+else
+  echo "Warning: cannot pre-patch Electron headers (target=${ELECTRON_TARGET}, disturl=${ELECTRON_DISTURL}, patch=${V8_PATCH})"
+fi
+
 for i in {1..5}; do # try 5 times
   npm ci ${NPM_CI_OPTS} && break
   if [[ $i -eq 5 ]]; then

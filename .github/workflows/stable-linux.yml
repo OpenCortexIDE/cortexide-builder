@@ -180,10 +180,12 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # Desktop builds only — community archs (ppc64le/loong64/riscv64) have no
-      # `vscode-linux-{arch}-min-ci` gulp task in cortexide's gulpfile.vscode.ts
-      # (only x64/arm64/armhf are in BUILD_TARGETS). Server (REH) artifacts for
-      # those archs are produced by the reh_linux job.
+      # Desktop builds limited to x64/arm64. armhf is omitted because the
+      # focal-armhf cross-toolchain (GCC 9/10 era) can't compile Electron 39's
+      # v8 headers (errors on `[[nodiscard]] inline` and template parameter
+      # changes). Community archs (ppc64le/loong64/riscv64) aren't in
+      # gulpfile.vscode.ts BUILD_TARGETS at all. Server (REH) artifacts for
+      # armhf and the community archs are produced by the reh_linux job.
       matrix:
         include:
         - slug: X64
@@ -194,10 +196,6 @@ jobs:
           vscode_arch: arm64
           npm_arch: arm64
           image: vscodium/vscodium-linux-build-agent:focal-arm64
-        - slug: ARM32
-          vscode_arch: armhf
-          npm_arch: arm
-          image: vscodium/vscodium-linux-build-agent:focal-armhf
     container:
       image: ${{ matrix.image }}
     env:

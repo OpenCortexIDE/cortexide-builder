@@ -41,6 +41,20 @@ if [[ "${OS_NAME}" == "osx" ]]; then
     echo "+ signing"
     export CODESIGN_IDENTITY AGENT_TEMPDIRECTORY
 
+    # sign.ts gates main() behind `import.meta.main`, which is undefined in
+    # Node 22 (only available in Node 23+ behind a flag / Node 24 unflagged).
+    # When run on Node 22 the entrypoint never executes, sign() is never
+    # called, and the resulting .app is unsigned — codesign --verify then
+    # fails with "code object is not signed at all" (see release run
+    # 26356902456). Force the guard to true: we only ever invoke this
+    # file directly via `node sign.ts ...`, never import it as a module.
+    SIGN_TS="vscode/build/darwin/sign.ts"
+    if [[ -f "${SIGN_TS}" ]] && grep -q 'import\.meta\.main' "${SIGN_TS}"; then
+      echo "+ patching sign.ts entrypoint guard for Node 22 compatibility"
+      sed -i.bak 's|import\.meta\.main|true /* import.meta.main (Node 22 polyfill) */|g' "${SIGN_TS}"
+      rm -f "${SIGN_TS}.bak"
+    fi
+
     DEBUG="electron-osx-sign*" node --experimental-strip-types vscode/build/darwin/sign.ts "$( pwd )"
     
     # Verify code signing succeeded

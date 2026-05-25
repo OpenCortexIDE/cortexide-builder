@@ -23,6 +23,25 @@ fi
 # Support for GitHub Enterprise
 GH_HOST="${GH_HOST:-github.com}"
 
+# Probe the versions repo with the active token before doing any work.
+# Same rationale as release.sh: surface auth failures up front with an
+# actionable message instead of dying mid-git-push after several minutes.
+echo "+ verifying token has write access to ${VERSIONS_REPOSITORY}"
+PROBE_PUSH=$( GH_TOKEN="${GITHUB_TOKEN}" gh api "repos/${VERSIONS_REPOSITORY}" --jq '.permissions.push // false' 2>/dev/null || echo "auth_failed" )
+if [[ "${PROBE_PUSH}" == "auth_failed" ]]; then
+  echo "::error::Cannot authenticate to ${VERSIONS_REPOSITORY}."
+  echo "  The token in GITHUB_TOKEN/RELEASE_GITHUB_TOKEN was rejected."
+  echo "  Rotate the RELEASE_GITHUB_TOKEN repo secret with a PAT that has 'contents: write'"
+  echo "  on both ${ASSETS_REPOSITORY} and ${VERSIONS_REPOSITORY}, then re-dispatch the workflow."
+  exit 1
+fi
+if [[ "${PROBE_PUSH}" != "true" ]]; then
+  echo "::error::Token authenticated but lacks push access to ${VERSIONS_REPOSITORY}."
+  echo "  permissions.push=${PROBE_PUSH}. Grant write access or use a PAT with 'contents: write'."
+  exit 1
+fi
+echo "+ token OK"
+
 if [[ "${FORCE_UPDATE}" == "true" ]]; then
   . version.sh
 fi

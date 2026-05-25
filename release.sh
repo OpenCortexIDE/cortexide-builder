@@ -18,6 +18,29 @@ REPOSITORY_NAME="${ASSETS_REPOSITORY/*\//}"
 
 npm install -g github-release-cli
 
+# Probe the binaries repo with the active token BEFORE doing any work.
+# Without this check, an expired/revoked RELEASE_GITHUB_TOKEN slips past
+# `gh release view` (whose 401 body doesn't contain "release not found"),
+# we skip release creation, then hit the upload retry loop and burn ~50min
+# per job pretending a network blip will fix bad credentials. See:
+#   stable-linux 26356903381, stable-windows 26356902896 — both 401.
+echo "+ verifying token has write access to ${ASSETS_REPOSITORY}"
+PROBE_HTTP_CODE=$( gh api -i "repos/${ASSETS_REPOSITORY}" --jq '.permissions.push // false' 2>&1 | head -n 1 | awk '{print $2}' || true )
+PROBE_PUSH=$( gh api "repos/${ASSETS_REPOSITORY}" --jq '.permissions.push // false' 2>/dev/null || echo "auth_failed" )
+if [[ "${PROBE_PUSH}" == "auth_failed" ]]; then
+  echo "::error::Cannot authenticate to ${ASSETS_REPOSITORY}."
+  echo "  The token in GITHUB_TOKEN/RELEASE_GITHUB_TOKEN was rejected (HTTP ${PROBE_HTTP_CODE:-unknown})."
+  echo "  Rotate the RELEASE_GITHUB_TOKEN repo secret with a PAT that has 'contents: write'"
+  echo "  on both ${ASSETS_REPOSITORY} and ${VERSIONS_REPOSITORY}, then re-dispatch the workflow."
+  exit 1
+fi
+if [[ "${PROBE_PUSH}" != "true" ]]; then
+  echo "::error::Token authenticated but lacks push access to ${ASSETS_REPOSITORY}."
+  echo "  permissions.push=${PROBE_PUSH}. Grant write access or use a PAT with 'contents: write'."
+  exit 1
+fi
+echo "+ token OK"
+
 if [[ $( gh release view "${RELEASE_VERSION}" --repo "${ASSETS_REPOSITORY}" 2>&1 ) =~ "release not found" ]]; then
   echo "Creating release '${RELEASE_VERSION}'"
 

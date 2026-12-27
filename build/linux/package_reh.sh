@@ -663,7 +663,7 @@ if [[ "${SHOULD_BUILD_REH}" != "no" ]]; then
     echo "Building REH"
     # Compile extensions before minifying (extensions need their dependencies installed)
     echo "Compiling extensions for REH..."
-    npm run gulp compile-extensions-build || echo "Warning: Extension compilation failed, continuing..."
+    npm run gulp compile-extensions-build
     npm run gulp minify-vscode-reh
 
     # Fix fetch.js import issues that prevent REH builds
@@ -721,8 +721,19 @@ if [[ "${SHOULD_BUILD_REH}" != "no" ]]; then
     tar czf "../assets/${APP_NAME_LC}-reh-${VSCODE_PLATFORM}-${VSCODE_ARCH}-${RELEASE_VERSION}.tar.gz" .
 
     popd
+  elif [[ "${VSCODE_ARCH,,}" == "s390x" ]]; then
+    echo "Skipping REH archive check for s390x"
   else
-    echo "Skipping REH verification and archiving (REH build was skipped or failed)"
+    echo "ERROR: REH build directory missing: ../vscode-reh-${VSCODE_PLATFORM}-${GULP_ARCH}"
+    exit 1
+  fi
+
+  if [[ "${VSCODE_ARCH,,}" != "s390x" ]]; then
+    REH_ARCHIVE="../assets/${APP_NAME_LC}-reh-${VSCODE_PLATFORM}-${VSCODE_ARCH}-${RELEASE_VERSION}.tar.gz"
+    if [[ ! -f "${REH_ARCHIVE}" ]]; then
+      echo "ERROR: expected REH archive missing: ${REH_ARCHIVE}"
+      exit 1
+    fi
   fi
 fi
 
@@ -737,7 +748,7 @@ if [[ "${SHOULD_BUILD_REH_WEB}" != "no" ]]; then
     echo "Building REH-web for ${VSCODE_ARCH}"
     # Compile extensions before minifying (extensions need their dependencies installed)
     echo "Compiling extensions for REH-web..."
-    npm run gulp compile-extensions-build || echo "Warning: Extension compilation failed, continuing..."
+    npm run gulp compile-extensions-build
     npm run gulp minify-vscode-reh-web
     npm run gulp "vscode-reh-web-${VSCODE_PLATFORM}-${GULP_ARCH}-min-ci"
   fi

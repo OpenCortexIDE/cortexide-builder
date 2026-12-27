@@ -70,6 +70,21 @@ fi
 
 cd assets
 
+shopt -s nullglob
+ASSET_FILES=( * )
+shopt -u nullglob
+HAS_PAYLOAD=0
+for FILE in "${ASSET_FILES[@]}"; do
+  if [[ -f "${FILE}" ]] && [[ "${FILE}" != *.sha1 ]] && [[ "${FILE}" != *.sha256 ]]; then
+    HAS_PAYLOAD=1
+    break
+  fi
+done
+if [[ "${HAS_PAYLOAD}" -eq 0 ]]; then
+  echo "::error::No release assets found in assets/. Refusing to publish an empty Remote SSH/server payload."
+  exit 1
+fi
+
 set +e
 
 for FILE in *; do

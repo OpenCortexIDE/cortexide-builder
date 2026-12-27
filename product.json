@@ -352,6 +352,10 @@
       "contribRemoteHelp",
       "contribViewsRemote"
     ],
+    "cortexide.open-remote-ssh": [
+      "resolvers",
+      "contribViewsRemote"
+    ],
     "jeanp413.open-remote-wsl": [
       "resolvers",
       "contribRemoteHelp",

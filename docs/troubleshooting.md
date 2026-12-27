@@ -68,11 +68,19 @@ Credits: [Gerson](https://gitlab.com/paulcarroty/vscodium-deb-rpm-repo/-/issues/
 
 ##### <a id="linux-remote-ssh"></a>*Remote SSH doesn't work*
 
-Use the VSCodium's compatible extension [Open Remote - SSH](https://open-vsx.org/extension/jeanp413/open-remote-ssh).
+CortexIDE ships the built-in Open Remote - SSH extension. The client downloads the remote server from a user-set `remote.SSH.serverDownloadUrlTemplate`, then `product.json`, then the built-in default:
 
-On the server, in the `sshd` config, `AllowTcpForwarding` need to be set to `yes`.
+```
+https://github.com/OpenCortexIDE/cortexide-binaries/releases/download/<version>/cortexide-reh-<os>-<arch>-<version>.tar.gz
+```
 
-It might requires additional dependeincies due to the OS/distro (alpine).
+Linux Remote SSH needs the matching `cortexide-reh-linux-<arch>-<version>.tar.gz` asset on that release. If the asset is missing, the remote install fails with 404 even when the desktop Linux build succeeded.
+
+The product version must stay intact. `1.99.30.0.2` must not be rewritten to `1.99.30..2`. The packaged app must also contain `serverDownloadUrlTemplate` and the real Open Remote - SSH extension, not the stub `dist/extension.js`.
+
+On the server, in the `sshd` config, `AllowTcpForwarding` needs to be set to `yes`.
+
+It might require additional dependencies due to the OS/distro (alpine).
 
 ## <a id="macos"></a>macOS
 
